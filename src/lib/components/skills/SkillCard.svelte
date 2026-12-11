@@ -71,7 +71,7 @@
 				</h3>
 				{#if skill.source === 'auto-detected'}
 					<span
-						class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 cursor-help"
+						class="inline-flex flex-shrink-0 items-center whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 cursor-help"
 						title={skill.sourcePath ? `Source: ${skill.sourcePath}` : 'Auto-detected from filesystem'}
 					>
 						{i18n.t('common.auto')}
