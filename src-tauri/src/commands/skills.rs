@@ -249,6 +249,39 @@ pub fn get_all_skills(db: State<'_, Arc<Mutex<Database>>>) -> Result<Vec<Skill>,
     get_all_skills_from_db(&db)
 }
 
+/// When each skill was added, as Unix milliseconds keyed by skill id.
+///
+/// Uses the creation time of the skill's folder (or of the symlink pointing at it, so a
+/// linked skill reports when it was linked), falling back to the modification time.
+/// Skills without a source path on disk are left out.
+#[tauri::command]
+pub fn get_skill_added_dates(
+    db: State<'_, Arc<Mutex<Database>>>,
+) -> Result<std::collections::HashMap<i64, i64>, String> {
+    let db = db.lock().map_err(|e| e.to_string())?;
+    let skills = get_all_skills_from_db(&db)?;
+    Ok(skills
+        .iter()
+        .filter_map(|s| Some((s.id, skill_added_millis(s.source_path.as_deref()?)?)))
+        .collect())
+}
+
+pub(crate) fn skill_added_millis(source_path: &str) -> Option<i64> {
+    let path = std::path::Path::new(source_path);
+    let dir = if path
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("SKILL.md"))
+    {
+        path.parent()?
+    } else {
+        path
+    };
+    let meta = std::fs::symlink_metadata(dir).ok()?;
+    let time = meta.created().or_else(|_| meta.modified()).ok()?;
+    let ms = time.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis();
+    i64::try_from(ms).ok()
+}
+
 #[tauri::command]
 pub fn create_skill(
     db: State<'_, Arc<Mutex<Database>>>,
@@ -979,6 +1012,19 @@ pub fn toggle_skill_favorite(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_skill_added_millis_reads_folder_of_skill_md() {
+        let dir = tempfile::tempdir().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        std::fs::create_dir(&skill_dir).unwrap();
+        std::fs::write(skill_dir.join("SKILL.md"), "---\nname: x\n---\n").unwrap();
+        let from_file = super::skill_added_millis(skill_dir.join("SKILL.md").to_str().unwrap());
+        let from_dir = super::skill_added_millis(skill_dir.to_str().unwrap());
+        assert!(from_file.is_some());
+        assert_eq!(from_file, from_dir);
+        assert_eq!(super::skill_added_millis("/no/such/skill/SKILL.md"), None);
+    }
+
     use super::*;
 
     fn sample_skill() -> CreateSkillRequest {

@@ -1050,16 +1050,8 @@ pub(crate) fn parse_frontmatter(
             let fm_content = &after_prefix[..end_pos];
             let body = after_prefix[end_pos + 4..].trim_start().to_string();
 
-            // Parse simple key: value pairs
-            for line in fm_content.lines() {
-                let line = line.trim();
-                if let Some(colon_pos) = line.find(':') {
-                    let key = line[..colon_pos].trim().to_string();
-                    let value = line[colon_pos + 1..].trim().to_string();
-                    if !key.is_empty() && !value.is_empty() {
-                        frontmatter.insert(key, value);
-                    }
-                }
+            for (key, value) in crate::services::repo_parser::parse_frontmatter_fields(fm_content) {
+                frontmatter.insert(key, value);
             }
 
             return (frontmatter, body);
@@ -1148,6 +1140,12 @@ fn get_or_create_skill(
         db.conn().execute(
             "UPDATE skills SET source_path = ? WHERE id = ? AND (source_path IS NULL OR source_path = '')",
             params![source_path, id],
+        )?;
+        // Auto-detected rows mirror the file on disk: keep their description current so
+        // edits to SKILL.md (and parser fixes) show up on the next scan.
+        db.conn().execute(
+            "UPDATE skills SET description = ? WHERE id = ? AND source = 'auto-detected' AND description IS NOT ?",
+            params![skill.description, id, skill.description],
         )?;
         return Ok((id, false));
     }
@@ -2926,6 +2924,51 @@ Content"#,
         let (id2, created2) = get_or_create_skill(&db, &skill, "/src/skill").unwrap();
         assert_eq!(id, id2);
         assert!(!created2);
+    }
+
+    #[test]
+    fn test_get_or_create_skill_refreshes_auto_detected_description() {
+        let db = setup_test_db();
+        let mut skill = ParsedSkill {
+            name: "folded-skill".to_string(),
+            description: Some(">-".to_string()),
+            content: "body".to_string(),
+            skill_type: "skill".to_string(),
+            allowed_tools: None,
+            argument_hint: None,
+            model: None,
+            disable_model_invocation: false,
+            tags: vec![],
+        };
+        let (id, _) = get_or_create_skill(&db, &skill, "/src/folded-skill").unwrap();
+
+        skill.description = Some("Real description".to_string());
+        let (id2, created) = get_or_create_skill(&db, &skill, "/src/folded-skill").unwrap();
+        assert_eq!(id, id2);
+        assert!(!created);
+        let stored: Option<String> = db
+            .conn()
+            .query_row("SELECT description FROM skills WHERE id = ?", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(stored.as_deref(), Some("Real description"));
+
+        // Skills the user created in the app keep their own description.
+        db.conn()
+            .execute(
+                "UPDATE skills SET source = 'manual', description = 'Mine' WHERE id = ?",
+                [id],
+            )
+            .unwrap();
+        get_or_create_skill(&db, &skill, "/src/folded-skill").unwrap();
+        let stored: Option<String> = db
+            .conn()
+            .query_row("SELECT description FROM skills WHERE id = ?", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(stored.as_deref(), Some("Mine"));
     }
 
     #[test]
