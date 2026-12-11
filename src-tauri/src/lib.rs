@@ -244,6 +244,7 @@ pub fn run() {
             commands::claude_json::remove_global_mcp_from_claude_json,
             // Skill Commands
             commands::skills::get_all_skills,
+            commands::skills::get_skill_added_dates,
             commands::skills::create_skill,
             commands::skills::update_skill,
             commands::skills::delete_skill,

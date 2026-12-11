@@ -200,6 +200,9 @@ export const zhTW: Translations = {
 	'skill.details': '詳細資訊',
 	'skill.files': '檔案',
 	'skill.manualOnly': '僅手動',
+	'skill.showDetails': '顯示詳情',
+	'skill.hideDetails': '隱藏詳情',
+	'skill.addedOn': '新增於 {date}',
 
 	// ── 指令 ─────────────────────────────────────────
 	'command.addCommand': '新增指令',
@@ -365,6 +368,11 @@ export const zhTW: Translations = {
 	'skillLib.tryAdjusting': '請調整搜尋條件',
 	'skillLib.noSkills': '程式庫中沒有技能',
 	'skillLib.addFirst': '新增第一個代理技能來開始',
+	'skillLib.sortLabel': '排序技能',
+	'skillLib.sortName': '名稱',
+	'skillLib.sortRecent': '最近新增',
+	'skillLib.countOne': '{count} 個技能',
+	'skillLib.countOther': '{count} 個技能',
 
 	// ── 設定檔 ─────────────────────────────────────────
 	'profile.createProfile': '建立設定檔',

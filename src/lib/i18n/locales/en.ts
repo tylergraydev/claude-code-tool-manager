@@ -198,6 +198,9 @@ export const en = {
 	'skill.details': 'Details',
 	'skill.files': 'Files',
 	'skill.manualOnly': 'Manual only',
+	'skill.showDetails': 'Show details',
+	'skill.hideDetails': 'Hide details',
+	'skill.addedOn': 'Added {date}',
 
 	// ── Commands ─────────────────────────────────────────
 	'command.addCommand': 'Add Command',
@@ -363,6 +366,11 @@ export const en = {
 	'skillLib.tryAdjusting': 'Try adjusting your search',
 	'skillLib.noSkills': 'No skills in library',
 	'skillLib.addFirst': 'Add your first agent skill to get started',
+	'skillLib.sortLabel': 'Sort skills',
+	'skillLib.sortName': 'Name',
+	'skillLib.sortRecent': 'Recently added',
+	'skillLib.countOne': '{count} skill',
+	'skillLib.countOther': '{count} skills',
 
 	// ── Profiles ─────────────────────────────────────────
 	'profile.createProfile': 'Create Profile',

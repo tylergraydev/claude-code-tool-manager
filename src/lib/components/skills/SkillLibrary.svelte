@@ -14,6 +14,11 @@
 
 	let { onEdit, onDelete }: Props = $props();
 
+	// Added dates come from the skill folders on disk; refresh them whenever the list changes.
+	$effect(() => {
+		if (skillLibrary.skills.length > 0) skillLibrary.loadAddedDates();
+	});
+
 	async function handleFavoriteToggle(skill: Skill, favorite: boolean) {
 		try {
 			await invoke('toggle_skill_favorite', { id: skill.id, favorite });
@@ -34,8 +39,18 @@
 			/>
 		</div>
 
+		<select
+			class="input w-auto py-1.5 text-sm"
+			aria-label={i18n.t('skillLib.sortLabel')}
+			value={skillLibrary.sortBy}
+			onchange={(e) => skillLibrary.setSortBy((e.currentTarget as HTMLSelectElement).value as 'name' | 'recent')}
+		>
+			<option value="name">{i18n.t('skillLib.sortName')}</option>
+			<option value="recent">{i18n.t('skillLib.sortRecent')}</option>
+		</select>
+
 		<div class="text-sm text-gray-500 dark:text-gray-400">
-			{skillLibrary.skills.length} skill{skillLibrary.skills.length !== 1 ? 's' : ''}
+			{i18n.t(skillLibrary.skills.length === 1 ? 'skillLib.countOne' : 'skillLib.countOther', { count: skillLibrary.skills.length })}
 		</div>
 	</div>
 
@@ -64,6 +79,7 @@
 			{#each skillLibrary.filteredSkills as skill (skill.id)}
 				<SkillCard
 					{skill}
+					addedAt={skillLibrary.addedDates[skill.id]}
 					{onEdit}
 					{onDelete}
 					onFavoriteToggle={handleFavoriteToggle}

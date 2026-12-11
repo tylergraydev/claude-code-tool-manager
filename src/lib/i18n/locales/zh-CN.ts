@@ -205,6 +205,9 @@ export const zhCN: Translations = {
 	'skill.details': '详细信息',
 	'skill.files': '文件',
 	'skill.manualOnly': '仅手动',
+	'skill.showDetails': '显示详情',
+	'skill.hideDetails': '隐藏详情',
+	'skill.addedOn': '添加于 {date}',
 
 	// ── 命令 ─────────────────────────────────────────
 	'command.addCommand': '添加命令',
@@ -370,6 +373,11 @@ export const zhCN: Translations = {
 	'skillLib.tryAdjusting': '请调整搜索条件',
 	'skillLib.noSkills': '库中没有技能',
 	'skillLib.addFirst': '添加第一个代理技能来开始',
+	'skillLib.sortLabel': '排序技能',
+	'skillLib.sortName': '名称',
+	'skillLib.sortRecent': '最近添加',
+	'skillLib.countOne': '{count} 个技能',
+	'skillLib.countOther': '{count} 个技能',
 
 	// ── 配置文件 ─────────────────────────────────────────
 	'profile.createProfile': '创建配置文件',

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import type { Skill } from '$lib/types';
-	import { Sparkles, MoreVertical, Edit, Trash2, Heart } from 'lucide-svelte';
+	import { Sparkles, MoreVertical, Edit, Trash2, Heart, ChevronDown } from 'lucide-svelte';
 	import { i18n } from '$lib/i18n';
 
 	type Props = {
 		skill: Skill;
+		/** When the skill was added (Unix ms), if known. */
+		addedAt?: number;
 		showActions?: boolean;
 		onEdit?: (skill: Skill) => void;
 		onDelete?: (skill: Skill) => void;
@@ -13,6 +15,7 @@
 
 	let {
 		skill,
+		addedAt,
 		showActions = true,
 		onEdit,
 		onDelete,
@@ -20,6 +23,20 @@
 	}: Props = $props();
 
 	let showMenu = $state(false);
+	let expanded = $state(false);
+	const detailsId = `skill-details-${skill.id}`;
+
+	const addedLabel = $derived(
+		addedAt
+			? i18n.t('skill.addedOn', {
+					date: new Date(addedAt).toLocaleDateString(i18n.locale, {
+						year: 'numeric',
+						month: 'short',
+						day: 'numeric'
+					})
+				})
+			: ''
+	);
 	let menuAbove = $state(false);
 	let menuButton: HTMLButtonElement;
 
@@ -63,9 +80,15 @@
 			</div>
 
 			{#if skill.description}
-				<p class="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+				<p
+					id={detailsId}
+					class="text-sm text-gray-500 dark:text-gray-400 mt-1 {expanded ? 'whitespace-pre-line' : 'line-clamp-2'}"
+				>
 					{skill.description}
 				</p>
+			{/if}
+			{#if expanded && addedLabel}
+				<p class="text-xs text-gray-400 dark:text-gray-500 mt-2">{addedLabel}</p>
 			{/if}
 
 			<div class="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -96,6 +119,19 @@
 
 		{#if showActions}
 			<div class="flex items-center gap-1">
+				<button
+					onclick={(e) => {
+						e.stopPropagation();
+						expanded = !expanded;
+					}}
+					class="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+					aria-expanded={expanded}
+					aria-controls={detailsId}
+					title={expanded ? i18n.t('skill.hideDetails') : i18n.t('skill.showDetails')}
+					aria-label={expanded ? i18n.t('skill.hideDetails') : i18n.t('skill.showDetails')}
+				>
+					<ChevronDown class="w-4 h-4 transition-transform duration-150 {expanded ? 'rotate-180' : ''}" />
+				</button>
 				{#if onFavoriteToggle}
 					<button
 						onclick={(e) => {

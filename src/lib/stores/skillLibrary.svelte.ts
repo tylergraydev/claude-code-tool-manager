@@ -1,12 +1,23 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Skill, CreateSkillRequest, GlobalSkill, ProjectSkill, SkillFile, CreateSkillFileRequest } from '$lib/types';
 
+function readSortBy(): 'name' | 'recent' {
+	try {
+		return localStorage.getItem('skillSortBy') === 'recent' ? 'recent' : 'name';
+	} catch {
+		return 'name';
+	}
+}
+
 class SkillLibraryState {
 	skills = $state<Skill[]>([]);
 	globalSkills = $state<GlobalSkill[]>([]);
 	isLoading = $state(false);
 	error = $state<string | null>(null);
 	searchQuery = $state('');
+	/** When each skill was added (Unix ms), keyed by skill id. */
+	addedDates = $state<Record<number, number>>({});
+	sortBy = $state<'name' | 'recent'>(readSortBy());
 
 	filteredSkills = $derived.by(() => {
 		let result = this.skills;
@@ -21,10 +32,14 @@ class SkillLibraryState {
 			);
 		}
 
-		// Sort by favorites first, then by name
+		// Favorites first, then by the chosen order
 		return [...result].sort((a, b) => {
 			if (a.isFavorite !== b.isFavorite) {
 				return a.isFavorite ? -1 : 1;
+			}
+			if (this.sortBy === 'recent') {
+				const diff = (this.addedDates[b.id] ?? 0) - (this.addedDates[a.id] ?? 0);
+				if (diff !== 0) return diff;
 			}
 			return a.name.localeCompare(b.name);
 		});
@@ -40,6 +55,23 @@ class SkillLibraryState {
 			console.error('Failed to load skills:', e);
 		} finally {
 			this.isLoading = false;
+		}
+	}
+
+	async loadAddedDates() {
+		try {
+			this.addedDates = await invoke<Record<number, number>>('get_skill_added_dates');
+		} catch (e) {
+			console.error('Failed to load skill added dates:', e);
+		}
+	}
+
+	setSortBy(sortBy: 'name' | 'recent') {
+		this.sortBy = sortBy;
+		try {
+			localStorage.setItem('skillSortBy', sortBy);
+		} catch {
+			// localStorage unavailable
 		}
 	}
 

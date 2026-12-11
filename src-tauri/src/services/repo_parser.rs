@@ -443,6 +443,90 @@ pub fn detect_item_type(path: &str, content: &str) -> String {
     "skill".to_string()
 }
 
+/// Parse the `key: value` lines of a YAML frontmatter block (without the `---` fences).
+///
+/// Handles the subset skill and agent files use: plain one-line values, quoted values,
+/// block scalars (`>`, `>-`, `|`, `|-`) and plain values that wrap onto indented lines.
+/// Only top-level (unindented) lines start a key, so nested maps and lists are skipped
+/// instead of leaking their inner keys. Keys with empty values are dropped.
+pub fn parse_frontmatter_fields(fm_content: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let lines: Vec<&str> = fm_content.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        i += 1;
+        if line.starts_with(' ') || line.starts_with('\t') || line.trim_start().starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let key = key.trim().to_string();
+        let value = value.trim();
+        if key.is_empty() {
+            continue;
+        }
+        // Indented lines that follow belong to this key.
+        let mut cont: Vec<&str> = Vec::new();
+        while i < lines.len()
+            && (lines[i].trim().is_empty()
+                || lines[i].starts_with(' ')
+                || lines[i].starts_with('\t'))
+        {
+            cont.push(lines[i].trim());
+            i += 1;
+        }
+        while cont.last().is_some_and(|l| l.is_empty()) {
+            cont.pop();
+        }
+        let header = value.split(" #").next().unwrap_or("").trim();
+        let text = if matches!(header, ">" | ">-" | ">+" | "|" | "|-" | "|+") {
+            if header.starts_with('|') {
+                cont.join("\n")
+            } else {
+                // Folded: lines join with spaces, blank lines become line breaks.
+                cont.split(|l| l.is_empty())
+                    .map(|para| para.join(" "))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+        } else if value.is_empty() {
+            // A nested map or list: not a scalar we store.
+            continue;
+        } else {
+            let mut joined = value.to_string();
+            for c in cont.iter().filter(|c| !c.is_empty()) {
+                joined.push(' ');
+                joined.push_str(c);
+            }
+            unquote(&joined)
+        };
+        let text = text.trim().to_string();
+        if !text.is_empty() {
+            out.push((key, text));
+        }
+    }
+    out
+}
+
+fn unquote(v: &str) -> String {
+    let v = v.trim();
+    if v.len() >= 2 {
+        if let (Some(f), Some(l)) = (v.chars().next(), v.chars().last()) {
+            if (f == '"' && l == '"') || (f == '\'' && l == '\'') {
+                let inner = &v[1..v.len() - 1];
+                return if f == '"' {
+                    inner.replace("\\\"", "\"").replace("\\n", "\n")
+                } else {
+                    inner.replace("''", "'")
+                };
+            }
+        }
+    }
+    v.to_string()
+}
+
 /// Parse YAML frontmatter from markdown content
 pub fn parse_frontmatter(content: &str) -> (std::collections::HashMap<String, String>, &str) {
     let mut frontmatter = std::collections::HashMap::new();
@@ -456,19 +540,8 @@ pub fn parse_frontmatter(content: &str) -> (std::collections::HashMap<String, St
         let fm_content = &content[3..end_pos + 3];
         let body = &content[end_pos + 7..];
 
-        // Simple YAML parsing (key: value)
-        for line in fm_content.lines() {
-            if let Some((key, value)) = line.split_once(':') {
-                let key = key.trim().to_lowercase().replace('_', "-");
-                let value = value
-                    .trim()
-                    .trim_matches('"')
-                    .trim_matches('\'')
-                    .to_string();
-                if !value.is_empty() {
-                    frontmatter.insert(key, value);
-                }
-            }
+        for (key, value) in parse_frontmatter_fields(fm_content) {
+            frontmatter.insert(key.to_lowercase().replace('_', "-"), value);
         }
 
         return (frontmatter, body);
@@ -795,6 +868,22 @@ You are a code review expert.
 
     // =========================================================================
     // parse_frontmatter tests
+    #[test]
+    fn test_parse_frontmatter_block_scalars_and_quotes() {
+        let content = "---\nname: blind-verify\ndescription: >-\n  First line\n  second line.\n\n  New para\nnotes: |\n  a\n  b\nquoted: \"Run it: now\"\nwrapped: plain start\n  continues here\ntools:\n  - Read\nmetadata:\n  type: user\n---\nBody";
+        let (fm, body) = parse_frontmatter(content);
+        assert_eq!(
+            fm.get("description").unwrap(),
+            "First line second line.\nNew para"
+        );
+        assert_eq!(fm.get("notes").unwrap(), "a\nb");
+        assert_eq!(fm.get("quoted").unwrap(), "Run it: now");
+        assert_eq!(fm.get("wrapped").unwrap(), "plain start continues here");
+        assert!(!fm.contains_key("tools"));
+        assert!(!fm.contains_key("type"));
+        assert_eq!(body.trim(), "Body");
+    }
+
     // =========================================================================
 
     #[test]

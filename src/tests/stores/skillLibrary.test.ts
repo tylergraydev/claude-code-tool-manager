@@ -191,6 +191,35 @@ describe('Skill Library Store', () => {
 		});
 	});
 
+	describe('added dates and sorting', () => {
+		it('should sort by most recently added when chosen, favorites first', async () => {
+			vi.mocked(invoke)
+				.mockResolvedValueOnce([
+					{ id: 1, name: 'alpha', isFavorite: false },
+					{ id: 2, name: 'beta', isFavorite: false },
+					{ id: 3, name: 'gamma', isFavorite: true }
+				])
+				.mockResolvedValueOnce({ 1: 100, 2: 300, 3: 50 });
+
+			const { skillLibrary } = await import('$lib/stores/skillLibrary.svelte');
+			await skillLibrary.load();
+			await skillLibrary.loadAddedDates();
+
+			expect(skillLibrary.filteredSkills.map((s) => s.name)).toEqual(['gamma', 'alpha', 'beta']);
+			skillLibrary.setSortBy('recent');
+			expect(skillLibrary.filteredSkills.map((s) => s.name)).toEqual(['gamma', 'beta', 'alpha']);
+			skillLibrary.setSortBy('name');
+		});
+
+		it('should keep previous dates when loading them fails', async () => {
+			vi.mocked(invoke).mockRejectedValueOnce(new Error('boom'));
+			const { skillLibrary } = await import('$lib/stores/skillLibrary.svelte');
+			const before = skillLibrary.addedDates;
+			await skillLibrary.loadAddedDates();
+			expect(skillLibrary.addedDates).toBe(before);
+		});
+	});
+
 	describe('CRUD operations', () => {
 		it('should create a skill and add to list', async () => {
 			const newSkill = { id: 3, name: 'new-skill', description: 'New' as const };
